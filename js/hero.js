@@ -213,9 +213,9 @@ function wallTexture() {
 
 function create(canvas) {
   const lite = coarse || small() || (navigator.hardwareConcurrency || 8) <= 4;
-  // supersampling already smooths edges on dense screens, so MSAA is only paid for at 1x
+  // at 1.5x supersampling already smooths edges; below that MSAA is cheap and needed
   const dpr = Math.min(devicePixelRatio, lite ? 1.25 : 1.5);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.25, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr <= 1.25, powerPreference: 'high-performance' });
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -317,7 +317,7 @@ function create(canvas) {
     raf: 0,
     // adaptive quality: lower the pixel ratio if frames keep missing their budget
     dpr,
-    minDpr: lite ? 0.75 : 1,
+    minDpr: Math.min(dpr, 1), // never below one pixel per CSS pixel: that looks blocky
     last: 0,
     count: 0,
     sum: 0,
@@ -359,7 +359,8 @@ function loop(now) {
   c.raf = requestAnimationFrame(loop);
   // high-refresh screens would render twice as often for no visible gain
   if (now - c.last < 15) return;
-  if (c.last && now - c.last < 200) adapt(c, now - c.last);
+  // frames slower than 100 ms are browser throttling (background tab, hidden pane), not GPU load
+  if (c.last && now - c.last < 100) adapt(c, now - c.last);
   c.last = now;
   frame(now);
 }
